@@ -2684,3 +2684,28 @@ func skipWindows(t *testing.T) {
 		t.Skip("Skip test on Windows")
 	}
 }
+
+func TestNotFoundWithFinderGlobAndMissingPath(t *testing.T) {
+	t.Run("experimental finder", func(t *testing.T) {
+		v := NewWithOptions(ExperimentalFinder())
+		v.SetFs(afero.NewMemMapFs())
+		v.SetConfigName("config*")
+		v.AddConfigPath("/does/not/exist")
+		_, err := v.getConfigFile()
+		_, ok := err.(ConfigFileNotFoundError)
+		assert.True(t, ok, "expected ConfigFileNotFoundError, got %T: %v", err, err)
+	})
+	t.Run("custom finder", func(t *testing.T) {
+		finder := locafero.Finder{
+			Paths: []string{"/does/not/exist"},
+			Names: []string{"config.*"},
+			Type:  locafero.FileTypeFile,
+		}
+		v := NewWithOptions(WithFinder(finder))
+		v.SetFs(afero.NewMemMapFs())
+		v.SetConfigName("config")
+		_, err := v.getConfigFile()
+		_, ok := err.(ConfigFileNotFoundError)
+		assert.True(t, ok, "expected ConfigFileNotFoundError, got %T: %v", err, err)
+	})
+}

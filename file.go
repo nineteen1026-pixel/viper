@@ -1,7 +1,9 @@
 package viper
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 
@@ -46,6 +48,12 @@ func (v *Viper) findConfigFile() (string, error) {
 func (v *Viper) findConfigFileWithFinder(finder Finder) (string, error) {
 	results, err := finder.Find(v.fs)
 	if err != nil {
+		// A "not exist" error (e.g. a search path that doesn't exist when a
+		// glob name triggers a directory walk) means the config file wasn't
+		// found, so report it as such instead of leaking the underlying error.
+		if errors.Is(err, fs.ErrNotExist) {
+			return "", ConfigFileNotFoundError{v.configName, fmt.Sprintf("%s", v.configPaths)}
+		}
 		return "", err
 	}
 
